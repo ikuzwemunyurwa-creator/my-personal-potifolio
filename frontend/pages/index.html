@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Users App</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a class="navbar-logo" href="../index.html">User<span>API</span></a>
+    
+    <div class="navbar-links">
+      <a href="../index.html">All Users</a>
+      <a href="add.html">+ Add User</a>
+
+      <div id="nav-user-area"
+           style="display:flex;align-items:center;gap:8px;margin-left:8px;">
+      </div>
+    </div>
+  </nav>
+
+  <main class="page">
+    <h1 class="page-title">All Users</h1>
+    <p class="page-sub">Fetched live from API · click Edit or Delete on any card</p>
+
+    <div class="card">
+      <div class="card-title">User List</div>
+      <div id="product-grid">
+        <div class="loader"><span class="spinner"></span> Loading...</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- EDIT MODAL -->
+  <div class="modal-overlay" id="edit-modal">
+    <div class="modal">
+      <div class="modal-title">Edit User</div>
+
+      <input type="hidden" id="edit-id"/>
+
+      <div class="form-row">
+        <div class="form-group full">
+          <label>Full Name</label>
+          <input type="text" id="edit-name" placeholder="User name"/>
+        </div>
+
+        <div class="form-group">
+          <label>Email</label>
+          <input type="email" id="edit-email" placeholder="User email"/>
+        </div>
+
+        <div class="form-group">
+          <label>Category</label>
+          <input type="text" id="edit-category" placeholder="e.g. electronics"/>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-gray" onclick="closeModal('edit-modal')">Cancel</button>
+        <button class="btn btn-green" onclick="submitEdit()">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>users-app · index.html · uses js/api.js + js/users.js</footer>
+
+  <!-- SCRIPTS (ORDER IMPORTANT) -->
+  <script src="../js/auth.js"></script>
+  <script src="../js/api.js"></script>
+  <script src="../js/helper.js"></script>
+  <script src="../js/users.js"></script>
+
+  <script>
+    requireLogin();     // 🔐 protect page
+    updateNavbar();     // 👤 show user
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard — ShopAPI</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+
+  <style>
+    .users-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+
+    .users-table th {
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: #718096;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .users-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #f0f4f8;
+    }
+
+    .badge {
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .badge-customer { background: #ebf8ff; color: #2b6cb0; }
+    .badge-seller { background: #f0fff4; color: #276749; }
+    .badge-admin { background: #fff5f5; color: #c53030; }
+
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #4299e1;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    .user-info {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+
+    .stat-value {
+      font-size: 1.6rem;
+      font-weight: 800;
+    }
+
+    .error-box {
+      display: none;
+      padding: 12px;
+      color: red;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="page" style="max-width:1000px; margin:auto;">
+
+  <h2>User Dashboard (Admin)</h2>
+
+  <!-- STATS -->
+  <div class="stats-row">
+    <div class="stat-card">
+      <div>Total Users</div>
+      <div class="stat-value" id="stat-total"></div>
+    </div>
+
+    <div class="stat-card">
+      <div>Customers</div>
+      <div class="stat-value" id="stat-customers"></div>
+    </div>
+
+    <div class="stat-card">
+      <div>Sellers</div>
+      <div class="stat-value" id="stat-sellers"></div>
+    </div>
+  </div>
+
+  <!-- SEARCH -->
+  <input type="text" id="search" placeholder="Search users..." oninput="filterUsers()"
+    style="width:250px;padding:8px;margin-bottom:10px;">
+
+  <!-- ERROR -->
+  <div id="error" class="error-box"></div>
+
+  <!-- LOADING -->
+  <div id="loading">Loading users...</div>
+
+  <!-- TABLE -->
+  <table class="users-table" id="table" style="display:none;">
+    <thead>
+      <tr>
+        <th>User</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Location</th>
+        <th>Type</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+
+</div>
+
+<div id="toast"></div>
+
+<script src="../js/auth.js"></script>
+<script src="../js/api.js"></script>
+
+<script>
+requireLogin();
+updateNavbar();
+
+let allUser = [];
+
+/* ================= SAFE FETCH ================= */
+async function loadUsers() {
+  try {
+    const res = await api.getAllusers();
+
+    allUsers =
+      Array.isArray(res) ? res :
+      res.users || res.data || [];
+
+    document.getElementById("loading").style.display = "none";
+    document.getElementById("table").style.display = "table";
+
+    updateStats();
+    render(allUsers);
+
+  } catch (err) {
+    document.getElementById("loading").style.display = "none";
+    showError("Failed to load users. Check API server.");
+  }
+}
+
+/* ================= RENDER ================= */
+function render(users) {
+  const tbody = document.getElementById("tbody");
+
+  if (!users.length) {
+    tbody.innerHTML = "<tr><td colspan='6'>No users found</td></tr>";
+    return;
+  }
+
+  tbody.innerHTML = users.map(u => `
+    <tr>
+      <td class="user-info">
+        <div class="avatar">${getInitials(u.fullName)}</div>
+        ${u.fullName || "-"}
+      </td>
+      <td>${u.email || "-"}</td>
+      <td>${u.phoneNumber || "-"}</td>
+      <td>${u.location || "-"}</td>
+      <td><span class="badge badge-${u.type || 'customer'}">${u.type || 'customer'}</span></td>
+      <td><button onclick="deleteUser('${u._id}')">Delete</button></td>
+    </tr>
+  `).join("");
+}
+
+/* ================= STATS ================= */
+function updateStats() {
+  document.getElementById("stat-total").innerText = allUsers.length;
+  document.getElementById("stat-customers").innerText =
+    allUsers.filter(u => !u.type || u.type === "customer").length;
+
+  document.getElementById("stat-sellers").innerText =
+    allUsers.filter(u => u.type === "seller").length;
+}
+
+/* ================= SEARCH ================= */
+function filterUsers() {
+  const q = document.getElementById("search").value.toLowerCase();
+
+  const filtered = allUsers.filter(u =>
+    (u.fullName || "").toLowerCase().includes(q) ||
+    (u.email || "").toLowerCase().includes(q)
+  );
+
+  render(filtered);
+}
+
+/* ================= DELETE ================= */
+async function deleteUser(id) {
+  if (!confirm("Delete user?")) return;
+
+  try {
+    await api.removeUser(id);
+
+    allUsers = allUsers.filter(u => u._id !== id);
+    render(allUsers);
+    updateStats();
+    toast("User deleted");
+
+  } catch (e) {
+    toast("Delete failed");
+  }
+}
+
+/* ================= HELPERS ================= */
+function getInitials(name = "") {
+  return name.split(" ").map(n => n[0]).join("").toUpperCase();
+}
+
+function showError(msg) {
+  const el = document.getElementById("error");
+  el.style.display = "block";
+  el.innerText = msg;
+}
+
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.innerHTML = msg;
+  setTimeout(() => t.innerHTML = "", 2000);
+}
+
+/* ================= START ================= */
+loadUsers();
+  
+</script>
+
+</body>
+</html>

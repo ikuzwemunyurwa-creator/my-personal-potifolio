@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Customer Dashboard — ShopAPI</title>
+  <link rel="stylesheet" href="../css/style.css"/>
+  <style>
+    .orders-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+
+    .orders-table th {
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #718096;
+      border-bottom: 2px solid #e2e8f0;
+    }
+
+    .orders-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #f0f4f8;
+      color: #2d3748;
+      vertical-align: middle;
+    }
+
+    .orders-table tr:last-child td { border-bottom: none; }
+    .orders-table tr:hover td { background: #f7fafc; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: capitalize;
+    }
+
+    .badge-pending { background: #fefcbf; color: #b7791f; }
+    .badge-processing { background: #ebf8ff; color: #2b6cb0; }
+    .badge-shipped { background: #e9d8fd; color: #6b46c1; }
+    .badge-delivered { background: #f0fff4; color: #276749; }
+    .badge-cancelled { background: #fff5f5; color: #c53030; }
+
+    .product-thumb {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      background: #edf2f7;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.2rem;
+      margin-right: 10px;
+    }
+
+    .product-info { display: flex; align-items: center; }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 20px 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.07);
+    }
+
+    .stat-label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #718096; margin-bottom: 6px; }
+    .stat-value { font-size: 1.8rem; font-weight: 800; color: #1a202c; }
+
+    .action-btn {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-view { background: #ebf8ff; color: #2b6cb0; }
+    .btn-view:hover { background: #bee3f8; }
+
+    @media (max-width: 768px) {
+      .stats-row { grid-template-columns: repeat(2, 1fr); }
+      .orders-table th:nth-child(3),
+      .orders-table td:nth-child(3),
+      .orders-table th:nth-child(5),
+      .orders-table td:nth-child(5) { display: none; }
+    }
+
+    @media (max-width: 500px) {
+      .stats-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar">
+    <a class="navbar-logo" href="../index.htm">Shop<span>API</span></a>
+    <div class="navbar-links">
+      <a href="../index.htm">Products</a>
+      <a href="dashboard.html">Users</a>
+      <a href="customer.html" class="active">My Orders</a>
+    </div>
+    <div id="nav-user-area"></div>
+  </nav>
+
+  <div class="page" style="max-width:1000px;">
+    <div class="page-title">Customer Dashboard</div>
+    <p class="page-sub">View your orders and order history</p>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-label">Total Orders</div>
+        <div class="stat-value" id="stat-orders">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pending</div>
+        <div class="stat-value" id="stat-pending">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Delivered</div>
+        <div class="stat-value" id="stat-delivered">—</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div style="padding:18px 24px;border-bottom:1px solid #f0f4f8;display:flex;align-items:center;justify-content:space-between;">
+        <div class="card-title" style="margin:0;">My Orders</div>
+        <input type="text" id="search-input" placeholder="Search orders…"
+          oninput="filterOrders()" style="width:220px;margin:0;"/>
+      </div>
+
+      <div id="loader" class="loader" style="padding:20px 24px;">
+        <span class="spinner"></span> Loading orders…
+      </div>
+
+      <div id="error-msg" style="display:none;padding:20px 24px;color:#c53030;font-size:0.875rem;"></div>
+
+      <div style="overflow-x:auto;">
+        <table class="orders-table" id="orders-table" style="display:none;">
+          <thead>
+            <tr>
+              <th>Order ID</th>
+              <th>Product</th>
+              <th>Quantity</th>
+              <th>Total Price</th>
+              <th>Status</th>
+              <th>Date</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="orders-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="empty-state" id="empty-state" style="display:none;">
+        <div style="font-size:3rem;margin-bottom:12px;">🛒</div>
+        <div style="font-weight:600;color:#4a5568;margin-bottom:4px;">No orders yet</div>
+        <div style="font-size:0.875rem;color:#718096;">Start shopping to see your orders here</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="order-modal">
+    <div class="modal">
+      <div class="modal-title">Order Details</div>
+      <div id="order-details" style="margin-top:16px;"></div>
+      <div class="modal-actions">
+        <button class="btn btn-gray" onclick="closeModal('order-modal')">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>Customer Dashboard · ShopAPI</footer>
+
+  <script src="../js/auth.js"></script>
+  <script src="../js/api.js"></script>
+  <script>
+    var orders = [];
+    var filteredOrders = [];
+
+    function init() {
+      requireLogin();
+      updateNavbar();
+      loadOrders();
+    }
+
+    function loadOrders() {
+      var token = getToken();
+      fetch('http://localhost:5000/api/orders/my-orders', {
+        method: 'GET',
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Content-Type': 'application/json'
+        }
+      })
+      .then(function(res) { return res.json(); })
+      .then(function(data) {
+        orders = data || [];
+        filteredOrders = orders;
+        renderOrders();
+        updateStats();
+      })
+      .catch(function(err) {
+        showError('Failed to load orders. Please try again.');
+      });
+    }
+
+    function renderOrders() {
+      document.getElementById('loader').style.display = 'none';
+      
+      if (filteredOrders.length === 0) {
+        document.getElementById('orders-table').style.display = 'none';
+        document.getElementById('empty-state').style.display = 'block';
+        return;
+      }
+
+      document.getElementById('empty-state').style.display = 'none';
+      document.getElementById('orders-table').style.display = 'table';
+
+      var tbody = document.getElementById('orders-tbody');
+      tbody.innerHTML = filteredOrders.map(function(o) {
+        var statusClass = 'badge-' + (o.status || 'pending');
+        var date = o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '—';
+        return '<tr>' +
+          '<td style="font-weight:600;">#' + (o.id || '—') + '</td>' +
+          '<td><div class="product-info"><div class="product-thumb">📦</div><div>' + (o.productName || 'Product #' + o.productId) + '</div></div></td>' +
+          '<td>' + (o.quantity || 1) + '</td>' +
+          '<td>$' + (o.totalPrice ? o.totalPrice.toFixed(2) : '0.00') + '</td>' +
+          '<td><span class="badge ' + statusClass + '">' + (o.status || 'pending') + '</span></td>' +
+          '<td>' + date + '</td>' +
+          '<td><button class="action-btn btn-view" onclick="viewOrder(' + o.id + ')">View</button></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function updateStats() {
+      document.getElementById('stat-orders').textContent = orders.length;
+      
+      var pending = orders.filter(function(o) { return o.status === 'pending'; }).length;
+      var delivered = orders.filter(function(o) { return o.status === 'delivered'; }).length;
+      
+      document.getElementById('stat-pending').textContent = pending;
+      document.getElementById('stat-delivered').textContent = delivered;
+    }
+
+    function filterOrders() {
+      var query = document.getElementById('search-input').value.toLowerCase();
+      filteredOrders = orders.filter(function(o) {
+        return (o.productName && o.productName.toLowerCase().includes(query)) ||
+               (o.id && String(o.id).includes(query));
+      });
+      renderOrders();
+    }
+
+    function viewOrder(id) {
+      var order = orders.find(function(o) { return o.id === id; });
+      if (!order) return;
+
+      var details = document.getElementById('order-details');
+      details.innerHTML = 
+        '<div style="margin-bottom:12px;"><strong>Order ID:</strong> #' + order.id + '</div>' +
+        '<div style="margin-bottom:12px;"><strong>Product:</strong> ' + (order.productName || 'Product #' + order.productId) + '</div>' +
+        '<div style="margin-bottom:12px;"><strong>Quantity:</strong> ' + (order.quantity || 1) + '</div>' +
+        '<div style="margin-bottom:12px;"><strong>Total Price:</strong> $' + (order.totalPrice ? order.totalPrice.toFixed(2) : '0.00') + '</div>' +
+        '<div style="margin-bottom:12px;"><strong>Status:</strong> <span class="badge badge-' + (order.status || 'pending') + '">' + (order.status || 'pending') + '</span></div>' +
+        '<div style="margin-bottom:12px;"><strong>Date:</strong> ' + (order.createdAt ? new Date(order.createdAt).toLocaleString() : '—') + '</div>';
+      
+      document.getElementById('order-modal').style.display = 'flex';
+    }
+
+    function closeModal(modalId) {
+      document.getElementById(modalId).style.display = 'none';
+    }
+
+    function showError(message) {
+      var errorEl = document.getElementById('error-msg');
+      errorEl.textContent = message;
+      errorEl.style.display = 'block';
+    }
+
+    function updateNavbar() {
+      var user = getUser();
+      var navArea = document.getElementById('nav-user-area');
+      if (user) {
+        navArea.innerHTML = '<span style="font-size:0.875rem;color:#4a5568;">' + (user.username || user.email) + '</span><a href="#" onclick="logout()" style="color:#c53030;font-size:0.875rem;font-weight:600;">Logout</a>';
+      }
+    }
+
+    function logout() {
+      clearAuth();
+      window.location.href = getLoginPath();
+    }
+
+    init();
+  </script>
+</body>
+</html>
